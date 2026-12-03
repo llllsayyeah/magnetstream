@@ -1,0 +1,25 @@
+name: build-ipa
+on: [workflow_dispatch, push]
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: unpack
+        run: |
+          exec > >(tee -a "$GITHUB_STEP_SUMMARY") 2>&1
+          echo "## env"; sw_vers; df -h .; command -v unzip
+          echo "## files"; ls -la; file MagnetStream-source.zip; shasum -a 256 MagnetStream-source.zip
+          echo "## list"; unzip -l MagnetStream-source.zip | head -40
+          echo "## unzip"; unzip -q -o MagnetStream-source.zip || echo "unzip exit=$?"
+          ls -la
+          if [ ! -f magnetstream/project.yml ]; then echo "## ditto"; ditto -x -k MagnetStream-source.zip . || echo "ditto exit=$?"; ls -la; fi
+          test -f magnetstream/project.yml
+      - run: brew install xcodegen
+      - run: bash magnetstream/scripts/build-ipa.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MagnetStream-ipa
+          path: magnetstream/MagnetStream-unsigned.ipa
+          retention-days: 14
